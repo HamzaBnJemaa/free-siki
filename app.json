@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "siki-run",
-    "slug": "siki-run",
+    "name": "FREESIKI",
+    "slug": "freesiki",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
@@ -20,6 +20,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-status-bar",
+      "expo-image"
+    ]
   }
 }

@@ -73,7 +73,6 @@ export function GameView({ state: s, width, height }: Props) {
   const sq = p.squash;
   // Direction-aware pose: run gif flips when heading left; a stopped Siki
   // shows the idle pose matching his last direction.
-  const moving = Math.abs(p.vx) > 30;
   // GIF frame cycling — replaces animated drawables (they decoded every frame).
   const frame = (base: string, n: number, ms: number) =>
     `${base}${Math.floor(s.time / (ms / 1000)) % n}` as keyof typeof SPRITES;
@@ -82,12 +81,16 @@ export function GameView({ state: s, width, height }: Props) {
   const isKrid = s.hero === "krid";
   const runBase = isKrid ? "kridRun" : s.effects.skate > 0 ? "sikiSkate" : "sikiRun";
   const runFrames = runBase === "sikiRun" ? 6 : 9;
+  // Foot cadence follows real speed — sprinting strafes cycle quicker,
+  // a slow shuffle loiters. Clamped so it never looks like a slideshow.
+  const runMs = Math.max(85, 150 - Math.min(60, Math.abs(p.vx) * 0.15));
+  const runFrame = frame(runBase, runFrames, runMs);
   const sikiName =
     s.effects.fourza > 0 ? frame("sikiFourza", 9, 140)
     : p.anim === "fly" ? "sikiFly"
     : p.anim === "hurt" ? "sikiHurt"
     : s.poseT > 0 ? frame("sikiPose", 8, 150)
-    : !p.grounded || moving ? frame(runBase, runFrames, 140)
+    : (p.anim === "run" || p.anim === "jump" || p.anim === "fall") && s.speed > 30 ? runFrame
     : isKrid ? "krid"
     : p.face < 0 ? "sikiLeft" : "sikiIdle";
   const flipRun =
@@ -511,7 +514,7 @@ export function GameView({ state: s, width, height }: Props) {
             x={sikiX} y={sikiY} w={sikiW} h={sikiH}
             color={HEROES[s.hero]?.color ?? COLORS.siki} opacity={ghost ? 0.45 : 1} fit="contain"
             flipX={flipRun}
-            rotate={p.bank * 14}
+            rotate={Math.max(-16, Math.min(16, p.bank * 10 + p.vx * 0.012))}
           />
           {s.effects.shield > 0 && (
             <View style={{

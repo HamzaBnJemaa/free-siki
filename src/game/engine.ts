@@ -366,12 +366,18 @@ export function step(s: GameState, dtRaw: number, input: Input) {
   p.vx += (targetVx - p.vx) * (1 - Math.exp(-ctrlRate * dt));
   if (Math.abs(input.tiltX) < 0.01 && Math.abs(p.vx) < 18) p.vx = 0;
   p.x += p.vx * dt;
-  // Footstep dust: tiny puffs at his heels while he really opens up.
-  if (p.grounded && Math.abs(p.vx) > 190 && !s.effects.ghost) {
+  // Stopping: releasing the stick at speed scrubs lateral velocity harder
+  // and kicks up skid dust — direction changes feel planted, not floaty.
+  const skidding = p.grounded && Math.abs(input.tiltX) < 0.01 && Math.abs(p.vx) > 140;
+  if (skidding) p.vx *= Math.exp(-1.5 * dt);
+  // Footfall dust: kicks up while he really opens up — lateral speed OR
+  // plain forward run speed both count (the world scrolls even at vx=0).
+  if (p.grounded && !s.effects.ghost && (Math.abs(p.vx) > 150 || s.speed > 240 || skidding)) {
     p.stepT -= dt;
     if (p.stepT <= 0) {
-      p.stepT = 0.085;
-      burst(s, p.x + p.w / 2 - p.face * 9, p.y + p.h - 2, "#A8B4C4", 1, 40, 2.4);
+      p.stepT = skidding ? 0.09 : 0.085;
+      burst(s, p.x + p.w / 2 - p.face * 9, p.y + p.h - 2,
+        skidding ? "#CBD5E1" : "#A8B4C4", 1, skidding ? 70 : 40, skidding ? 3.2 : 2.4);
     }
   } else {
     p.stepT = 0;
@@ -424,12 +430,14 @@ export function step(s: GameState, dtRaw: number, input: Input) {
       p.grounded = false;
       p.coyote = 0;
       p.jumpBuffer = 0;
+      burst(s, p.x + p.w / 2, p.y + p.h, "#B9C4D0", 4, 90, 3); // take-off kick
       emit(s, { type: "jump" });
     } else if (p.jumpBuffer > 0 && !p.grounded && p.airJump > 0) {
       p.vy = -jumpV * 0.85;
       p.airJump--;
       p.squash = 1.18;
       p.jumpBuffer = 0;
+      burst(s, p.x + p.w / 2, p.y + p.h, "#B9C4D0", 4, 90, 3);
       emit(s, { type: "jump" });
     }
     if (p.vy < -jumpV * PHYS.JUMP_CUT && !input.jumpHeld) p.vy = -jumpV * PHYS.JUMP_CUT;

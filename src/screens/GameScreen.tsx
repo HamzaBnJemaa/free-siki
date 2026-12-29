@@ -22,6 +22,7 @@ interface Props {
 
 export function GameScreen({ save, onExit }: Props) {
   const { width, height } = useWindowDimensions();
+  const sheetWidth = Math.min(width * 0.6, 960);
   const [s] = useState(() => createGame({ bestMeters: save.bestMeters ?? 0, hero: save.activeHero }));
   const jumpPressed = useRef(false);
   const jumpHeld = useRef(false);
@@ -101,6 +102,7 @@ export function GameScreen({ save, onExit }: Props) {
     if (u && !wasUp) jumpPressed.current = true; // edge → jump/flap
   };
   const onCtlStart = (e: GestureResponderEvent) => {
+    if (countdown > 0 || s.status !== "running") return;
     for (const t of e.nativeEvent.changedTouches) {
       const z = zoneAt(t.pageX, t.pageY);
       if (z) touches.current.set(t.identifier, z);
@@ -182,7 +184,13 @@ export function GameScreen({ save, onExit }: Props) {
         onTouchCancel={onCtlEnd}
       />
 
-      <Pressable style={styles.pause} onPress={() => (s.status === "paused" ? resumeGame(s) : pauseGame(s))}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={s.status === "paused" ? "Resume run" : "Pause run"}
+        disabled={countdown > 0 || s.status === "over"}
+        style={styles.pause}
+        onPress={() => (s.status === "paused" ? resumeGame(s) : pauseGame(s))}
+      >
         <Text style={styles.pauseText}>{s.status === "paused" ? "▶" : "II"}</Text>
       </Pressable>
 
@@ -200,7 +208,7 @@ export function GameScreen({ save, onExit }: Props) {
 
       {countdown > 0 && (
         <View style={styles.overlay} pointerEvents="none">
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, styles.countdownSheet, { width: sheetWidth }]}>
             <Text style={styles.sheetKicker}>{LEVEL.label}</Text>
             <View style={styles.countRing}>
               <Text style={styles.countNum}>{countdown}</Text>
@@ -216,7 +224,7 @@ export function GameScreen({ save, onExit }: Props) {
       )}
       {s.status === "paused" && (
         <View style={styles.overlay}>
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, styles.pauseSheet, { width: sheetWidth }]}>
             <Text style={styles.sheetKicker}>RUN HALTED</Text>
             <Text style={styles.sheetTitle}>PAUSED</Text>
             <View style={styles.sheetStats}>
@@ -233,13 +241,13 @@ export function GameScreen({ save, onExit }: Props) {
                 <Text style={styles.sheetStatLabel}>COINS</Text>
               </View>
             </View>
-            <Pressable style={styles.sheetPrimary} onPress={() => resumeGame(s)}>
+            <Pressable accessibilityRole="button" style={styles.sheetPrimary} onPress={() => resumeGame(s)}>
               <Text style={styles.sheetPrimaryText}>RESUME</Text>
             </Pressable>
-            <Pressable style={styles.sheetGhost} onPress={() => setShowGuide(true)}>
+            <Pressable accessibilityRole="button" style={styles.sheetGhost} onPress={() => setShowGuide(true)}>
               <Text style={styles.sheetGhostText}>FIELD GUIDE</Text>
             </Pressable>
-            <Pressable style={styles.sheetGhost} onPress={() => onExit(null)}>
+            <Pressable accessibilityRole="button" style={styles.sheetGhost} onPress={() => onExit(null)}>
               <Text style={styles.sheetGhostText}>QUIT TO MENU</Text>
             </Pressable>
           </View>
@@ -297,21 +305,23 @@ const styles = StyleSheet.create({
   btnSub: { color: "#fff", fontSize: 12 },
   overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(7,11,30,0.72)", alignItems: "center", justifyContent: "center", zIndex: 6 },
   bigText: { color: "#fff", fontSize: 36, fontFamily: "Anton_400Regular", letterSpacing: 2 },
-  sheet: { width: 460, maxWidth: "86%", backgroundColor: "rgba(16,24,58,0.96)", borderRadius: 22, borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", paddingHorizontal: 22, paddingVertical: 16, alignItems: "center", gap: 8 },
-  sheetKicker: { color: "#F09D38", fontSize: 11, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 2 },
-  sheetTitle: { color: "#FFD9A0", fontSize: 32, fontFamily: "Anton_400Regular", letterSpacing: 2 },
-  countRing: { width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: "#F59E0B", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(245,158,11,0.12)" },
-  countNum: { color: "#fff", fontSize: 40, fontFamily: "Anton_400Regular" },
+  sheet: { maxWidth: "90%", backgroundColor: "rgba(16,24,58,0.97)", borderRadius: 24, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.2)", paddingHorizontal: 24, paddingVertical: 18, alignItems: "center", gap: 8 },
+  countdownSheet: { paddingVertical: 22 },
+  pauseSheet: { paddingVertical: 18 },
+  sheetKicker: { color: "#F09D38", fontSize: 12, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 2.2 },
+  sheetTitle: { color: "#FFD9A0", fontSize: 36, fontFamily: "Anton_400Regular", letterSpacing: 2 },
+  countRing: { width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: "#F59E0B", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(245,158,11,0.12)" },
+  countNum: { color: "#fff", fontSize: 44, fontFamily: "Anton_400Regular" },
   hintRow: { flexDirection: "row", gap: 8, marginTop: 4, alignSelf: "stretch" },
   hintChip: { flex: 1, backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", paddingVertical: 8, alignItems: "center" },
   hintChipText: { color: "#E8ECF8", fontSize: 10, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 0.4 },
   sheetStats: { flexDirection: "row", gap: 8, alignSelf: "stretch", marginVertical: 4 },
-  sheetStat: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 12, paddingVertical: 8, alignItems: "center" },
-  sheetStatVal: { color: "#fff", fontSize: 18, fontFamily: "Anton_400Regular" },
-  sheetStatLabel: { color: "rgba(255,255,255,0.5)", fontSize: 9, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 0.8 },
-  sheetPrimary: { alignSelf: "stretch", backgroundColor: "#F59E0B", borderRadius: 14, paddingVertical: 12, alignItems: "center" },
+  sheetStat: { flex: 1, backgroundColor: "rgba(255,255,255,0.075)", borderRadius: 15, paddingVertical: 10, alignItems: "center" },
+  sheetStatVal: { color: "#fff", fontSize: 20, fontFamily: "Anton_400Regular" },
+  sheetStatLabel: { color: "rgba(255,255,255,0.56)", fontSize: 10, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 0.9 },
+  sheetPrimary: { alignSelf: "stretch", backgroundColor: "#F59E0B", borderRadius: 16, paddingVertical: 14, alignItems: "center" },
   sheetPrimaryText: { color: "#1F1305", fontFamily: "Montserrat_800ExtraBold", fontSize: 15, letterSpacing: 1.4 },
-  sheetGhost: { alignSelf: "stretch", borderRadius: 14, paddingVertical: 10, alignItems: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.28)" },
+  sheetGhost: { alignSelf: "stretch", borderRadius: 15, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.28)" },
   sheetGhostText: { color: "#fff", fontFamily: "Montserrat_800ExtraBold", fontSize: 13, letterSpacing: 1 },
   // Dynamic touch zones
   ctlLeft: { position: "absolute", left: 0, top: 0, bottom: 0, width: "50%" },

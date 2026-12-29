@@ -10,6 +10,7 @@ import {
 import { PressStart2P_400Regular } from "@expo-google-fonts/press-start-2p";
 import { Anton_400Regular } from "@expo-google-fonts/anton";
 import * as ScreenOrientation from "expo-screen-orientation";
+import * as NavigationBar from "expo-navigation-bar";
 import { completedBy, dailyChallenges } from "./src/game/challenges";
 import { HEROES } from "./src/game/heroes";
 import type { RunStats } from "./src/game/types";
@@ -44,6 +45,7 @@ export default function App() {
 
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    NavigationBar.setVisibilityAsync("hidden").catch(() => {});
     loadSave().then((s) => { setSave(s); setLoaded(true); });
   }, []);
 

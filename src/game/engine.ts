@@ -426,6 +426,7 @@ export function step(s: GameState, dtRaw: number, input: Input) {
     const jumpV = PHYS.JUMP_V * (heroDef.jumpMul ?? 1) * (s.exhausted ? ENERGY.EXHAUSTED_JUMP : 1) * (s.effects.skate > 0 ? PHYS.SKATE_JUMP_MUL : 1);
     if (p.jumpBuffer > 0 && p.coyote > 0) {
       p.vy = -jumpV;
+      p.vx += p.face * 50; // small hop lunge toward his facing — jumps carry momentum
       p.squash = 1.22; // stretch on take-off
       p.grounded = false;
       p.coyote = 0;
@@ -710,24 +711,18 @@ export function step(s: GameState, dtRaw: number, input: Input) {
     cop.gap = Math.min(COP.AWAY_GAP, cop.gap + COP.BREAK_RECOVER * dt);
   }
   cop.gap = Math.max(0, cop.gap);
-  // The cop has his own legs: during a hunt he only runs FORWARD toward his
-  // mark — he never moonwalks backward when Siki retreats (he just holds his
-  // ground and the gap logic decides if he still catches you). On cooldown he
-  // is allowed to drift back off-screen to the left.
+  // The cop's screen position IS his gap: cop.x eases toward p.x - gap with
+  // a fast exponential follow. A speed-limited chase used to let him fall
+  // thousands of px behind (invisible off-screen) whenever Siki outran his
+  // step rate — now he can never detach from his authored gap.
   const targetX = p.x - cop.gap;
-  const chaseLegMultiplier = cop.kind === "sari3a" ? 1.32 : cop.kind === "faj3a" ? 1.04 : 0.86;
-  const maxStep = s.speed * chaseLegMultiplier * dt; // fast enough that a bust is always visible
   const chaseDir = targetX >= cop.x ? 1 : -1;
   const frozen = cop.stun > 0 || cop.distract > 0; // ally fight: pinned down
-  if (frozen) {
-    // holds his ground — no pursuit movement at all
-  } else if (cop.mode === "break" || cop.mode === "away") {
-    cop.x += Math.max(-maxStep * 0.4, Math.min(maxStep * 0.4, targetX - cop.x));
-  } else {
-    // Chase & incoming: pursue in BOTH directions — he falls back and runs
-    // the other way when Siki retreats left, a bit slower than his sprint
-    // so backpedaling buys a little time but never shakes him off.
-    cop.x += Math.max(-maxStep * 0.45, Math.min(maxStep, targetX - cop.x));
+  if (!frozen) {
+    // Fast lock during hunts; a slower drift on cooldown lets him casually
+    // fall back off-screen instead of snapping.
+    const ease = cop.mode === "break" || cop.mode === "away" ? 3.5 : 14;
+    cop.x += (targetX - cop.x) * Math.min(1, ease * dt);
   }
 
   // ---- the cop runs the same route as Siki: he stands on rooftops, walks
@@ -772,11 +767,16 @@ export function step(s: GameState, dtRaw: number, input: Input) {
   } else {
     cop.vy = 0;
     cop.alt = supAlt;
-    // Footstep dust while he's in a sprint burst — sells the pursuit speed.
-    cop.dustT -= dt;
-    if (cop.mode !== "away" && cop.sprint > 0 && cop.dustT <= 0) {
-      cop.dustT = 0.07;
-      burst(s, copCX - chaseDir * 14, WORLD.GROUND_Y - cop.alt - 2, "#94A3B8", 1, 60, 2.6);
+    // Leave footprints for the whole approach; sprinting tightens the cadence
+    // and warms the dust so the burst reads as a real change of pace.
+    const copRunning = cop.mode === "incoming" || cop.mode === "chase";
+    if (copRunning && !frozen) {
+      cop.dustT -= dt;
+      if (cop.dustT <= 0) {
+        cop.dustT = cop.sprint > 0 ? 0.065 : 0.14;
+        burst(s, copCX - chaseDir * 14, WORLD.GROUND_Y - cop.alt - 2,
+          cop.sprint > 0 ? "#F87171" : "#94A3B8", 1, cop.sprint > 0 ? 75 : 52, 2.6);
+      }
     }
   }
 
@@ -825,7 +825,10 @@ export function step(s: GameState, dtRaw: number, input: Input) {
       }
     }
 
-    if (jump) cop.vy = -COP.JUMP_V;
+    if (jump) {
+      cop.vy = -COP.JUMP_V;
+      burst(s, copCX, feetY, "#94A3B8", 4, 70, 3); // take-off kick, same as Siki's
+    }
   }
 
   // Zebla cans don't stop the cop — he smashes straight through them.

@@ -67,43 +67,47 @@ export function GameView({ state: s, width, height }: Props) {
   const p = s.player;
   const ghost = s.effects.ghost > 0;
   const flicker = p.invuln > 0 && Math.floor(s.time * 20) % 2 === 0;
-  // sikirun.gif / the pose PNGs all fit best in a square box bottom-aligned to the hitbox.
-  // Siki matches the cops' size, a touch bigger.
+  // Animated runners use a slightly oversized box, bottom-aligned to the hitbox.
   const sikiSize = p.h * 1.25 * scale;
   const sq = p.squash;
-  // Direction-aware pose: run gif flips when heading left; a stopped Siki
-  // shows the idle pose matching his last direction.
-  // GIF frame cycling — replaces animated drawables (they decoded every frame).
+  // GIF frame cycling replaces animated drawables (they decoded every frame).
   const frame = (base: string, n: number, ms: number) =>
     `${base}${Math.floor(s.time / (ms / 1000)) % n}` as keyof typeof SPRITES;
-  // Run cycle depends on who's moving: Krid has his own gif, Siki swaps to
-  // the skate cycle while the SKATE loot is active, everyone else sikirun.
+  // Siki and Krid have dedicated run cycles. Other unlockable runners use
+  // their own portrait art with the same grounded/airborne body motion.
+  const isSiki = s.hero === "siki";
   const isKrid = s.hero === "krid";
   const runBase = isKrid ? "kridRun" : s.effects.skate > 0 ? "sikiSkate" : "sikiRun";
   const runFrames = runBase === "sikiRun" ? 6 : 9;
-  // Foot cadence follows real speed — sprinting strafes cycle quicker,
-  // a slow shuffle loiters. Clamped so it never looks like a slideshow.
-  const runMs = Math.max(85, 150 - Math.min(60, Math.abs(p.vx) * 0.15));
+  // Foot cadence follows actual movement; power-ups and strafing accelerate it.
+  const runMs = Math.max(78, 150 - Math.min(72, Math.abs(p.vx) * 0.16) - (s.effects.boost > 0 || s.effects.fourza > 0 ? 14 : 0));
   const runFrame = frame(runBase, runFrames, runMs);
+  const isMoving = p.anim === "run" || p.anim === "jump" || p.anim === "fall";
   const sikiName =
-    s.effects.fourza > 0 ? frame("sikiFourza", 9, 140)
-    : p.anim === "fly" ? "sikiFly"
-    : p.anim === "hurt" ? "sikiHurt"
-    : s.poseT > 0 ? frame("sikiPose", 8, 150)
-    : (p.anim === "run" || p.anim === "jump" || p.anim === "fall") && s.speed > 30 ? runFrame
+    isSiki && s.effects.fourza > 0 ? frame("sikiFourza", 9, 110)
+    : isSiki && p.anim === "fly" ? "sikiFly"
+    : isSiki && p.anim === "hurt" ? "sikiHurt"
+    : isSiki && s.poseT > 0 ? frame("sikiPose", 8, 150)
+    : isMoving && s.speed > 30 && (isSiki || isKrid) ? runFrame
     : isKrid ? "krid"
-    : p.face < 0 ? "sikiLeft" : "sikiIdle";
-  const flipRun =
-    (sikiName.startsWith("sikiFourza") || sikiName.startsWith("sikiRun") || sikiName.startsWith("sikiSkate") || sikiName.startsWith("kridRun") || (isKrid && sikiName === "krid")) &&
-    p.face < 0;
+    : isSiki ? p.face < 0 ? "sikiLeft" : "sikiIdle"
+    : HEROES[s.hero].img as keyof typeof SPRITES;
   // kridRun/sikiSkate frames are 512x341 (wide, like the cop gifs) — a square
   // box would shrink-wrap them. Widen the box by the frame aspect so the
   // character renders at the same height as Siki's square run frames.
   const wideRun = sikiName.startsWith("sikiFourza") || sikiName.startsWith("kridRun") || sikiName.startsWith("sikiSkate");
-  const sikiW = sikiSize * (1 + (1 - sq) * 0.55) * (wideRun ? 512 / 341 : 1);
+  const portraitRunner = !isSiki && !isKrid && !sikiName.startsWith("sikiFourza");
+  const flipRun =
+    (portraitRunner || sikiName.startsWith("sikiFourza") || sikiName.startsWith("sikiRun") || sikiName.startsWith("sikiSkate") || sikiName.startsWith("kridRun") || (isKrid && sikiName === "krid")) &&
+    p.face < 0;
+  const strideBob = portraitRunner && p.grounded && p.anim === "run" ? Math.sin(s.time * 17) * 2.4 * scale : 0;
+  const bodyLean = portraitRunner
+    ? p.anim === "jump" ? -7 : p.anim === "fall" ? 8 : Math.sin(s.time * 13) * 2.5 + p.vx * 0.008
+    : p.bank * 10 + p.vx * 0.012 + Math.max(-6, Math.min(6, p.vy * 0.005));
+  const sikiW = sikiSize * (1 + (1 - sq) * 0.55) * (wideRun ? 512 / 341 : portraitRunner ? 0.88 : 1);
   const sikiH = sikiSize * sq;
   const sikiX = vx(p.x) + (p.w * scale - sikiW) / 2;
-  const sikiY = vy(p.y) + p.h * scale - sikiH;
+  const sikiY = vy(p.y) + p.h * scale - sikiH + strideBob;
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.sky, overflow: "hidden" }]} pointerEvents="none">
@@ -450,7 +454,11 @@ export function GameView({ state: s, width, height }: Props) {
         // until the gap closes and he shows his badge.
         const undercover = s.cop.kind === "faj3a" && s.cop.gap > COP.FAJ3A_REVEAL;
         const sprinting = s.cop.sprint > 0;
-        const bob = Math.sin(s.time * (sprinting ? 16 : 9)) * (sprinting ? 3 : 1.5) * scale;
+        const urgency = Math.max(sprinting ? 0.75 : 0, Math.max(0, 1 - s.cop.gap / COP.ALERT_GAP));
+        const baseFrameMs = s.cop.kind === "sari3a" ? 118 : s.cop.kind === "faj3a" ? 126 : 138;
+        const copFrameMs = Math.max(76, baseFrameMs - urgency * 48);
+        const strideSeconds = copFrameMs * 9 / 1000;
+        const bob = Math.sin(s.time * Math.PI * 2 / strideSeconds) * (1.2 + urgency * 2.4) * scale;
         // Faj3a's run frames pack a slimmer character than the other cops —
         // give him a bigger box so he doesn't look smaller on screen.
         const fajBoost = s.cop.kind === "faj3a" ? 1.18 : 1;
@@ -459,9 +467,9 @@ export function GameView({ state: s, width, height }: Props) {
         const w = (copBaseW + (sprinting ? 8 : 0)) * scale * fajBoost;
         const h = (copBaseH + (sprinting ? 6 : 0)) * scale * fajBoost;
         const copName =
-          s.cop.kind === "sari3a" ? frame("sari3aRun", 9, 130)
-          : s.cop.kind === "faj3a" ? frame("faj3aRun", 9, 120)
-          : frame("chaser", 9, 120);
+          s.cop.kind === "sari3a" ? frame("sari3aRun", 9, copFrameMs)
+          : s.cop.kind === "faj3a" ? frame("faj3aRun", 9, copFrameMs)
+          : frame("chaser", 9, copFrameMs);
         // He actually faces the direction he's running — flips when Siki
         // retreats left and the cop has to come back after him.
         const copDir = (p.x - s.cop.gap) >= s.cop.x ? 1 : -1;
@@ -473,6 +481,32 @@ export function GameView({ state: s, width, height }: Props) {
         const copY = vy(WORLD.GROUND_Y - 56 - s.cop.alt) + bob;
         return (
           <>
+            {urgency > 0.3 && [0, 1, 2].map((line) => (
+              <View
+                key={`cop-trail-${line}`}
+                style={{
+                  position: "absolute",
+                  left: copDir > 0 ? copX - (10 + line * 7) * scale : copX + w + (2 + line * 5) * scale,
+                  top: copY + (18 + line * 9) * scale,
+                  width: (14 + line * 5) * scale,
+                  height: Math.max(1.5, 2.5 * scale),
+                  borderRadius: 2 * scale,
+                  backgroundColor: "#F43F5E",
+                  opacity: urgency * (0.62 - line * 0.12),
+                }}
+              />
+            ))}
+            {/* Street shadow — same altitude cue as Siki's. */}
+            <View style={{
+              position: "absolute",
+              left: vx(s.cop.x + 23) - 26 * scale,
+              top: vy(WORLD.GROUND_Y) + 3 * scale,
+              width: 52 * scale,
+              height: Math.max(3, 9 * scale - s.cop.alt * scale * 0.02),
+              borderRadius: 99,
+              backgroundColor: "#0F172A",
+              opacity: Math.max(0.12, 0.5 - s.cop.alt / 520),
+            }} />
             <Sprite
               name={copName}
               x={copX}
@@ -482,8 +516,8 @@ export function GameView({ state: s, width, height }: Props) {
               color={COLORS.cop}
               fit="contain"
               flipX={copDir < 0}
-              // Forward lean while sprinting sells the burst; slight settle otherwise.
-              rotate={s.cop.vy * 0.02 + copDir * (sprinting ? 9 : 2)}
+              // Faster foot cadence, stronger bob and lean communicate urgency.
+              rotate={s.cop.vy * 0.02 + copDir * (2 + urgency * 9)}
             />
             {undercover && (
               <View style={{
@@ -506,6 +540,25 @@ export function GameView({ state: s, width, height }: Props) {
         );
       })()}
 
+      {/* Soft street shadow under Siki — shrinks/fades with height so
+          rooftops and jumps read as real altitude. */}
+      {(() => {
+        const pAir = Math.max(0, WORLD.GROUND_Y - (p.y + p.h));
+        const pShadowW = p.w * scale * (1.15 - Math.min(0.4, pAir / 700));
+        return (
+          <View style={{
+            position: "absolute",
+            left: vx(p.x) + (p.w * scale - pShadowW) / 2,
+            top: vy(WORLD.GROUND_Y) + 3 * scale,
+            width: pShadowW,
+            height: Math.max(3, 9 * scale - pAir * scale * 0.02),
+            borderRadius: 99,
+            backgroundColor: "#0F172A",
+            opacity: Math.max(0.12, 0.5 - pAir / 520),
+          }} />
+        );
+      })()}
+
       {/* Siki */}
       {!flicker && (
         <>
@@ -514,7 +567,7 @@ export function GameView({ state: s, width, height }: Props) {
             x={sikiX} y={sikiY} w={sikiW} h={sikiH}
             color={HEROES[s.hero]?.color ?? COLORS.siki} opacity={ghost ? 0.45 : 1} fit="contain"
             flipX={flipRun}
-            rotate={Math.max(-16, Math.min(16, p.bank * 10 + p.vx * 0.012))}
+            rotate={Math.max(-16, Math.min(16, bodyLean))}
           />
           {s.effects.shield > 0 && (
             <View style={{

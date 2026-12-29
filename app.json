@@ -24,7 +24,14 @@
     "plugins": [
       "expo-asset",
       "expo-status-bar",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true,
+          "enforceContrast": false
+        }
+      ]
     ]
   }
 }

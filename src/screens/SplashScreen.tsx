@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { SPRITES } from "../assets/sprites";
 
-const PROGRESS_W = 220;
-const PROGRESS_H = 20;
-
-function LoadingBar() {
+function LoadingBar({ w, h }: { w: number; h: number }) {
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -23,13 +21,13 @@ function LoadingBar() {
   }, [progress]);
 
   const scaleX = progress.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.8] });
-  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-22, 330] });
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-w * 0.1, w * 1.5] });
 
   return (
-    <View style={styles.progress}>
-      <Animated.View style={[styles.inner, { transform: [{ translateX }, { scaleX }] }]}>
+    <View style={[styles.progress, { width: w, height: h, borderRadius: h / 2 }]}>
+      <Animated.View style={[styles.inner, { width: w, height: h, borderRadius: h / 2 }, { transform: [{ translateX }, { scaleX }] }]}>
         <LinearGradient
-          colors={["#00cdac", "#00c2c9", "#00b4e3", "#00a2f1", "#008cef", "#0088eb", "#0085e6", "#0081e2", "#0090de", "#009bd2", "#00a3c1", "#02aab0"]}
+          colors={["#F59E0B", "#F97316", "#EF4444"]}
           start={{ x: 1, y: 0.5 }}
           end={{ x: 0, y: 0.5 }}
           style={StyleSheet.absoluteFill}
@@ -40,6 +38,7 @@ function LoadingBar() {
 }
 
 export function SplashScreen({ onDone }: { onDone: () => void }) {
+  const { width, height } = useWindowDimensions();
   const [phase, setPhase] = useState<"studio" | "cover">("studio");
   const [coverOpacity] = useState(() => new Animated.Value(0));
 
@@ -63,24 +62,37 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
   if (phase === "studio") {
     return (
       <View style={styles.studio}>
-        <Text style={styles.studioText}>PARCELUP</Text>
+        <Text style={[styles.studioText, { fontSize: Math.min(40, width * 0.11) }]}>PARCELUP</Text>
       </View>
     );
   }
 
-  const cover = SPRITES.cover2 ?? SPRITES.cover;
+  const cover = SPRITES.cover11 ?? SPRITES.cover7 ?? SPRITES.cover2 ?? SPRITES.cover;
   const logo = SPRITES.gameLogo;
+  // Scale chrome to the screen: logo keeps its 2:1 art, bar stays proportional.
+  const logoW = Math.min(width * 0.78, 380, height * 0.9);
+  const logoH = logoW / 2;
+  const barW = Math.round(Math.min(300, Math.max(190, width * 0.62)));
+  const barH = Math.round(Math.min(16, Math.max(10, width * 0.032)));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: coverOpacity }]}>
-      {cover ? <Image source={cover} style={styles.cover} resizeMode="cover" /> : <View style={styles.coverFallback} />}
+      {cover ? (
+        <Image
+          source={cover}
+          style={[styles.cover, { transform: [{ scale: 1.12 }] }]}
+          contentFit="cover"
+          contentPosition="top"
+        />
+      ) : <View style={styles.coverFallback} />}
       <View style={styles.coverContent}>
         {logo ? (
-          <Image source={logo} style={styles.logo} resizeMode="contain" />
+          <Image source={logo} style={{ width: logoW, height: logoH }} contentFit="contain" />
         ) : (
-          <Text style={styles.freesiki}>FREESIKI</Text>
+          <Text style={[styles.freesiki, { fontSize: Math.min(48, width * 0.12) }]}>FREESIKI</Text>
         )}
-        <View style={{ height: 26 }} />
-        <LoadingBar />
+        <View style={{ height: Math.max(18, height * 0.035) }} />
+        <LoadingBar w={barW} h={barH} />
+        <Text style={[styles.loadingLabel, { fontSize: Math.max(8, Math.min(11, width * 0.028)) }]}>ENTERING SIKI CITY</Text>
       </View>
     </Animated.View>
   );
@@ -88,22 +100,20 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
 
 const styles = StyleSheet.create({
   studio: { flex: 1, backgroundColor: "#000", alignItems: "center", justifyContent: "center" },
-  studioText: { color: "#fff", fontSize: 40, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 10 },
+  studioText: { color: "#fff", fontFamily: "Montserrat_800ExtraBold", letterSpacing: 10 },
   cover: { width: "100%", height: "100%" },
   coverFallback: { flex: 1, backgroundColor: "#0b0d12" },
   coverContent: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
-  logo: { width: 300, height: 200 },
-  freesiki: { color: "#fff", fontSize: 48, fontFamily: "Montserrat_800ExtraBold", letterSpacing: 8 },
+  freesiki: { color: "#fff", fontFamily: "Montserrat_800ExtraBold", letterSpacing: 8 },
+  loadingLabel: { color: "rgba(255,255,255,0.75)", fontFamily: "Montserrat_800ExtraBold", letterSpacing: 4, marginTop: 14 },
   progress: {
-    width: PROGRESS_W,
-    height: PROGRESS_H,
     borderRadius: 100,
     overflow: "hidden",
-    backgroundColor: "#ffffff",
+    backgroundColor: "rgba(255,255,255,0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
   },
   inner: {
-    width: PROGRESS_W,
-    height: PROGRESS_H,
     transformOrigin: "left",
     borderRadius: 100,
     overflow: "hidden",

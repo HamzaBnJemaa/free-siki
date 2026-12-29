@@ -68,7 +68,7 @@ export const COP = {
   BREAK_MAX: 20,
   ENTER_GAP: 190, // where he appears on the left edge when the hunt starts
   AWAY_GAP: 800, // far off-screen while he is not hunting
-  FAJ3A_GAP: 320, // undercover cop appears close enough to be visible, then closes his gap
+  FAJ3A_GAP: 230, // undercover cop starts close enough to be on-screen, then closes his gap
   FAJ3A_REVEAL: 160, // undercover until the gap closes this far — then he's "made"
   ALERT_GAP: 150, // "JAYYEK" proximity shout
   START_GAP: 150,

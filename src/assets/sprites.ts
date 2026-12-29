@@ -6,7 +6,11 @@ export const SPRITES: Record<string, Src> = {
   parcelupLogo: require('../../assets/freesiki.png'), // studio splash
   cover: require('../../assets/cover.png'), // loading cover art
   cover2: require('../../assets/cover2.png'), // alternate cinematic Siki/police cover art
-  gameLogo: require('../../assets/freesikilogo.png'), // "FREESIKI" title
+  gameLogo: require('../../assets/freesikilogo1.png'), // "FREESIKI" title
+  cover7: require('../../assets/cover7.png'), // loading screen key art (fallback)
+  cover11: require('../../assets/cover11.png'), // loading screen key art
+  menuBg: require('../../assets/cover9.png'), // menu page background art
+  wallet: require('../../assets/stouch.png'), // wallet icon
   // Animated GIFs were baked to PNG frame sequences — Fresco's animated
   // drawable was decoding every frame and causing hitches. GameView cycles
   // these by s.time instead.
